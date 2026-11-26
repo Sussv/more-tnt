@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "gianttnt:block/large_tnt_top",
+    "bottom": "gianttnt:block/large_tnt_bottom",
+    "side": "gianttnt:block/large_tnt_side"
+  }
+}

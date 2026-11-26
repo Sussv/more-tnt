@@ -1,0 +1,16 @@
+name: GiantTNT
+version: '1.1.0'
+main: mc.gianttnt.GiantTntPlugin
+api-version: '1.21.11'
+description: 可放置、可配置爆炸强度的巨型 TNT
+commands:
+  gianttnt:
+    description: 发放巨型 TNT 或重载配置
+    usage: /gianttnt give [玩家] [数量] 或 /gianttnt reload
+permissions:
+  gianttnt.give:
+    description: 允许发放巨型 TNT
+    default: op
+  gianttnt.reload:
+    description: 允许重载配置
+    default: op
