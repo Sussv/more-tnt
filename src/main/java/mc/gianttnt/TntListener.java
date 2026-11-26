@@ -1,8 +1,11 @@
 package mc.gianttnt;
 
+import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
@@ -28,6 +31,7 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.TNTPrimeEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.persistence.PersistentDataType;
@@ -40,6 +44,7 @@ final class TntListener implements Listener {
     private final TntDisplays displays;
     private final String markNamespace;
     private final Map<SpawnPoint, PendingSpawn> pendingSpawns = new HashMap<>();
+    private final Set<MiningDrop> miningDrops = new HashSet<>();
     private final Map<Block, Long> cleanup = new HashMap<>();
     private boolean scheduled;
 
@@ -130,18 +135,49 @@ final class TntListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent event) {
-        queueCleanupIfMarked(event.getBlock());
+        Block block = event.getBlock();
+        Long mark = readMark(block);
+        if (mark == null) {
+            return;
+        }
+        if (block.getType() == Material.TNT && event.isDropItems()) {
+            // Keep the identity from before the break, when this is still a TNT block.
+            miningDrops.add(new MiningDrop(block, event.getPlayer().getUniqueId()));
+        }
+        queueCleanup(block, mark);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDrop(BlockDropItemEvent event) {
-        if (readMark(event.getBlock()) == null) {
+        if (!miningDrops.remove(new MiningDrop(event.getBlock(), event.getPlayer().getUniqueId()))
+                || event.getBlockState().getType() != Material.TNT) {
             return;
         }
         for (Item drop : event.getItems()) {
-            if (drop.getItemStack().getType() == Material.TNT) {
-                drop.setItemStack(plugin.createGiantTnt(drop.getItemStack().getAmount()));
+            var stack = drop.getItemStack();
+            if (stack.getType() == Material.TNT) {
+                plugin.markGiantTnt(stack);
+                drop.setItemStack(stack);
             }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent event) {
+        plugin.updateInventoryModels(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onInventorySlotChange(PlayerInventorySlotChangeEvent event) {
+        if (plugin.needsItemModel(event.getNewItemStack())) {
+            // Wait until Paper finishes delivering the original inventory update.
+            var player = event.getPlayer();
+            int slot = event.getSlot();
+            plugin.getServer().getScheduler().runTask(plugin, () -> {
+                if (player.isOnline()) {
+                    plugin.updateInventoryModel(player, slot);
+                }
+            });
         }
     }
 
@@ -216,6 +252,7 @@ final class TntListener implements Listener {
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             scheduled = false;
             pendingSpawns.clear();
+            miningDrops.clear();
             cleanup.forEach((block, mark) -> {
                 if (block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)
                         && block.getType() != Material.TNT
@@ -271,5 +308,8 @@ final class TntListener implements Listener {
     }
 
     private record PendingSpawn(Block block, Long mark) {
+    }
+
+    private record MiningDrop(Block block, UUID player) {
     }
 }

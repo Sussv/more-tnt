@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.Set;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Display;
@@ -31,7 +30,6 @@ final class TntDisplays {
 
     TntDisplays(GiantTntPlugin plugin) {
         displayItem = plugin.createGiantTnt(1);
-        displayItem.editMeta(meta -> meta.setItemModel(new NamespacedKey(plugin, "giant_tnt")));
     }
 
     void track(Block block) {

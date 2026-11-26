@@ -1,5 +1,5 @@
 name: GiantTNT
-version: '1.1.0'
+version: '1.1.1'
 main: mc.gianttnt.GiantTntPlugin
 api-version: '1.21.11'
 description: 可放置、可配置爆炸强度的巨型 TNT

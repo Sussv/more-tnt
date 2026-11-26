@@ -36,6 +36,7 @@ public class GiantTntPlugin extends JavaPlugin {
         tntListener = new TntListener(this);
         getServer().getPluginManager().registerEvents(tntListener, this);
         tntListener.startDisplays();
+        getServer().getOnlinePlayers().forEach(this::updateInventoryModels);
     }
 
     @Override
@@ -50,18 +51,46 @@ public class GiantTntPlugin extends JavaPlugin {
     }
 
     boolean isGiantTnt(ItemStack item) {
-        return item.getType() == Material.TNT
+        return item != null && item.getType() == Material.TNT
                 && item.getPersistentDataContainer().has(itemKey, PersistentDataType.BYTE);
     }
 
     ItemStack createGiantTnt(int amount) {
         ItemStack item = new ItemStack(Material.TNT, amount);
+        markGiantTnt(item);
+        return item;
+    }
+
+    void markGiantTnt(ItemStack item) {
         item.editMeta(meta -> {
             meta.displayName(Component.text("巨型 TNT", NamedTextColor.RED)
                     .decoration(TextDecoration.ITALIC, false));
+            meta.setItemModel(itemKey);
             meta.getPersistentDataContainer().set(itemKey, PersistentDataType.BYTE, (byte) 1);
         });
-        return item;
+    }
+
+    boolean needsItemModel(ItemStack item) {
+        return isGiantTnt(item) && !itemKey.equals(item.getItemMeta().getItemModel());
+    }
+
+    void updateInventoryModels(Player player) {
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            updateInventoryModel(player, slot);
+        }
+    }
+
+    void updateInventoryModel(Player player, int slot) {
+        var inventory = player.getInventory();
+        if (slot < 0 || slot >= inventory.getSize()) {
+            return;
+        }
+        ItemStack item = inventory.getItem(slot);
+        if (needsItemModel(item)) {
+            item.editMeta(meta -> meta.setItemModel(itemKey));
+            inventory.setItem(slot, item);
+        }
     }
 
     @Override
